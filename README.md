@@ -1,141 +1,112 @@
+<div align="center">
+
 # ROI-DMS: Spatial ROI Compression for Driver Monitoring Systems
 
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![YOLO11n](https://img.shields.io/badge/model-YOLO11n-green.svg)](https://docs.ultralytics.com/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+**Oumar Ibrahim** — University of Sharjah
 
-Evaluates input-space spatial compression for safety-critical Driver Monitoring Systems (DMS) on DMD, testing whether ROI cropping preserves fine-grained distraction detection across extreme resolution scaling (640×640 → 80×80).
+![Status](https://img.shields.io/badge/Status-Research-black)
+![Model](https://img.shields.io/badge/Model-YOLO11n-black)
+![Language](https://img.shields.io/badge/Python-3.10%2B-black)
+![License](https://img.shields.io/badge/License-Apache--2.0-black)
 
----
+<p>Evaluates spatial region of interest compression to preserve fine-grained driver distraction detection across extreme resolution scaling.</p>
 
-## Key Findings
+<img src="images/crop/FIGURE_1.png" alt="Spatial ROI cropping and collage strategies for Driver Monitoring Systems" width="800">
 
-1. **Cropped ROI Dominates Low-Bitrate Regimes**:
-   At extreme downsampling ($80 \times 80$), **Cropped ROI achieves 0.813 mAP@0.5** compared to Baseline's **0.772** (+4.1 points) and Collage's **0.520** (+29.3 points).
-2. **Subtle Facial Signal Preservation**:
-   On **Yawning** detection at $80 \times 80$, Cropped ROI achieves **0.733 mAP@0.5** vs Baseline's **0.496** (+23.7 points), proving that removing irrelevant interior vehicle pixels preserves feature density for mouth/eye kinematics.
-3. **Collage Boundary Penalty**:
-   Stitching driver interaction patches introduces artificial seam boundaries across hand/head trajectories, causing catastrophic degradation at small resolutions ($80 \times 80$ drops to 0.256 mAP on Yawning).
-4. **$320 \times 320$\,px Universal Peak Accuracy**:
-   Across all three framing methods, $320 \times 320$\,px achieves superior composite accuracy over native $640 \times 640$\,px. Cropped at $320 \times 320$\,px achieves peak overall accuracy (**0.786**) while boosting throughput by **+25.7 FPS** (+31%) over native 640 Baseline.
-5. **Negligible Preprocessing Latency**:
-   On-the-fly ROI extraction takes only **0.56–1.00 ms** on CPU host, delivering sustained end-to-end pipeline throughput of **>110 FPS** on an NVIDIA RTX 4060.
+*Figure 1: Spatial partitioning strategies comparing native baseline, driver-centric cropped region of interest, and 3-strip interaction collage.*
 
----
+</div>
 
-## Experimental Setup
+## Summary
 
-* **Model**: Ultralytics `YOLO11n` (2.59M parameters, 6.4 GFLOPs at 640×640).
-* **Partitions Tested**:
-  * **Baseline**: Full $640 \times 640$ frame downscaled bilinearly ($640$, $320$, $160$, $80$).
-  * **Cropped ROI**: Fixed $400 \times 400$ driver-centric bounding region ($X \in [140, 540], Y \in [120, 520]$).
-  * **Collage**: 3-strip canonical interaction composite (Head strip + Left/Right interaction quadrants).
-* **Disjoint Subject Split (8:3:3)**: Train 8 subjects (8,984 images) / Val 3 subjects (3,423 images) / Test 3 subjects (3,213 images). Strictly zero subject overlap across splits.
-* Confidence threshold $\tau^*$ calibrated on `val` (max macro F1), evaluated blind on `test`; 3 seeds × 4 resolutions × 3 methods = 36 models trained to 100 epochs (AMP, batch 16).
+Driver monitoring systems (DMS) must detect subtle distraction cues under strict edge compute constraints. This repository evaluates spatial region of interest (ROI) compression on the Driver Monitoring Dataset (DMD) across resolution sweeps from 640×640 down to 80×80 pixels. A fixed 400×400 driver-centric crop removes background cabin pixels while preserving critical facial and hand kinematics. At extreme 80×80 downsampling, cropped ROI achieves 81.3% mean average precision (mAP50) compared to 77.2% for the native baseline and 52.0% for collage tiling. At 320×320 pixels, cropped ROI delivers peak composite accuracy (78.6%) while boosting throughput by 25.7 frames per second (FPS) over native 640×640 input.
 
----
+## Key results
 
-## Benchmark Results
+Cropped region of interest preserves detection accuracy at low bitrates while delivering higher frame rates on YOLO11n.
 
-All metrics reported on the **held-out test split** across 3 seeds ($\text{Mean} \pm \text{Std}$).
+| Method | Resolution / px | Precision / % | Recall / % | F1 / % | mAP50 / % | mAP50-95 / % | Latency / ms | FPS |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Baseline | 640×640 | 88.2 | 84.6 | 86.3 | 88.9 | 54.8 | 12.03 | 83.1 |
+| | 320×320 | 91.3 | 81.3 | 85.9 | 88.6 | 56.0 | 10.83 | 92.4 |
+| | 160×160 | 87.5 | 81.4 | 84.4 | 83.7 | 50.4 | 8.51 | 117.7 |
+| | 80×80 | 88.9 | 70.4 | 78.6 | 77.2 | 43.7 | 9.11 | 109.9 |
+| Cropped ROI | 640×640 | 87.9 | 81.6 | 84.6 | 85.0 | 57.1 | 15.10 | 66.2 |
+| | 320×320 | 86.5 | 86.4 | 86.4 | 88.5 | 60.8 | 9.21 | 108.8 |
+| | 160×160 | 88.6 | 81.7 | 85.0 | 84.5 | 56.6 | 8.90 | 112.5 |
+| | 80×80 | 87.1 | 73.0 | 79.1 | 81.3 | 51.4 | 8.80 | 113.7 |
+| Collage | 640×640 | 85.3 | 81.1 | 83.2 | 80.5 | 52.6 | 13.13 | 76.3 |
+| | 320×320 | 86.8 | 82.6 | 84.7 | 81.9 | 53.8 | 11.60 | 86.4 |
+| | 160×160 | 83.8 | 69.8 | 76.1 | 71.6 | 45.2 | 11.38 | 87.9 |
+| | 80×80 | 70.1 | 58.4 | 63.5 | 52.0 | 29.4 | 10.25 | 97.6 |
 
-### Table 1: Baselines
-| Input size | Source | Resize method | Precision ($\tau^*$) | Recall ($\tau^*$) | F1 ($\tau^*$) | mAP@0.5 | mAP@0.5:0.95 | Inference (ms) | E2E Pipeline (ms) | E2E FPS | Preprocess (ms) | Params (M) |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **640×640** | Native (baseline) | — | 0.882 ± 0.020 | 0.846 ± 0.016 | 0.863 ± 0.002 | 0.889 ± 0.019 | 0.548 ± 0.003 | 9.80 ± 0.16 | 12.03 ± 0.21 | 83.1 ± 1.5 | 0.00 ± 0.00 | 2.59 |
-| **320×320** | Downscale from 640 | Bilinear | 0.913 ± 0.019 | 0.813 ± 0.030 | 0.859 ± 0.009 | 0.886 ± 0.008 | 0.560 ± 0.004 | 10.35 ± 1.04 | 10.83 ± 0.26 | 92.4 ± 2.3 | 1.75 ± 0.13 | 2.59 |
-| **160×160** | Downscale from 640 | Bilinear | 0.875 ± 0.009 | 0.814 ± 0.011 | 0.844 ± 0.003 | 0.837 ± 0.002 | 0.504 ± 0.000 | 9.67 ± 0.82 | 8.51 ± 0.31 | 117.7 ± 4.1 | 1.18 ± 0.02 | 2.59 |
-| **80×80** | Downscale from 640 | Bilinear | 0.889 ± 0.018 | 0.704 ± 0.022 | 0.786 ± 0.016 | 0.772 ± 0.027 | 0.437 ± 0.016 | 9.88 ± 0.22 | 9.11 ± 0.24 | 109.9 ± 2.9 | 1.04 ± 0.02 | 2.59 |
+### Per-class detection at 80×80 px
 
-### Table 2: Cropped ROI (400×400)
-| Input size | Source | Resize method | Precision ($\tau^*$) | Recall ($\tau^*$) | F1 ($\tau^*$) | mAP@0.5 | mAP@0.5:0.95 | Inference (ms) | E2E Pipeline (ms) | E2E FPS | Preprocess (ms) | Params (M) |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **640×640** | Upscale from 400 | Bilinear | 0.879 ± 0.024 | 0.816 ± 0.028 | 0.846 ± 0.020 | 0.850 ± 0.001 | 0.571 ± 0.010 | 10.02 ± 0.27 | 15.10 ± 0.28 | 66.2 ± 1.3 | 2.69 ± 0.07 | 2.59 |
-| **320×320** | Downscale from 400 | Bilinear | 0.865 ± 0.030 | 0.864 ± 0.014 | 0.864 ± 0.009 | 0.885 ± 0.004 | 0.608 ± 0.016 | 9.42 ± 0.65 | 9.21 ± 0.39 | 108.8 ± 4.7 | 1.00 ± 0.03 | 2.59 |
-| **160×160** | Downscale from 400 | Bilinear | 0.886 ± 0.014 | 0.817 ± 0.022 | 0.850 ± 0.013 | 0.845 ± 0.010 | 0.566 ± 0.017 | 9.80 ± 0.38 | 8.90 ± 0.30 | 112.5 ± 3.8 | 0.66 ± 0.02 | 2.59 |
-| **80×80** | Downscale from 400 | Bilinear | 0.871 ± 0.041 | 0.730 ± 0.058 | 0.791 ± 0.019 | **0.813 ± 0.011** | **0.514 ± 0.008** | 10.46 ± 0.63 | 8.80 ± 0.19 | **113.7 ± 2.4** | 0.56 ± 0.00 | 2.59 |
+Cropped framing prevents catastrophic degradation on subtle facial movements such as yawning under aggressive downsampling.
 
-### Table 3: Overlapping Collage (640×640)
-| Input size | Source | Resize method | Precision ($\tau^*$) | Recall ($\tau^*$) | F1 ($\tau^*$) | mAP@0.5 | mAP@0.5:0.95 | Inference (ms) | E2E Pipeline (ms) | E2E FPS | Preprocess (ms) | Params (M) |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **640×640** | Collage from 640 | Bilinear | 0.853 ± 0.012 | 0.811 ± 0.013 | 0.832 ± 0.012 | 0.805 ± 0.016 | 0.526 ± 0.012 | 10.45 ± 0.38 | 13.13 ± 0.59 | 76.3 ± 3.4 | 0.76 ± 0.01 | 2.59 |
-| **320×320** | Downscale from 640 | Bilinear | 0.868 ± 0.011 | 0.826 ± 0.015 | 0.847 ± 0.006 | 0.819 ± 0.006 | 0.538 ± 0.006 | 11.03 ± 0.48 | 11.60 ± 0.64 | 86.4 ± 4.6 | 2.35 ± 0.04 | 2.59 |
-| **160×160** | Downscale from 640 | Bilinear | 0.838 ± 0.008 | 0.698 ± 0.030 | 0.761 ± 0.020 | 0.716 ± 0.012 | 0.452 ± 0.011 | 9.98 ± 0.22 | 11.38 ± 0.33 | 87.9 ± 2.5 | 1.95 ± 0.06 | 2.59 |
-| **80×80** | Downscale from 640 | Bilinear | 0.701 ± 0.079 | 0.584 ± 0.012 | 0.635 ± 0.035 | 0.520 ± 0.047 | 0.294 ± 0.015 | 9.96 ± 0.42 | 10.25 ± 0.22 | 97.6 ± 2.1 | 1.77 ± 0.05 | 2.59 |
+| Method | Yawning / % | Hand Over Mouth / % | Drinking / % | Phone Use / % | Macro Mean / % |
+|---|---:|---:|---:|---:|---:|
+| Baseline | 49.6 | 84.0 | 93.8 | 81.2 | 77.2 |
+| Cropped ROI | **73.3** | **87.2** | 82.3 | **82.3** | **81.3** |
+| Collage | 25.6 | 51.1 | 57.5 | 73.6 | 52.0 |
 
-### Table 4: Per-Class mAP@0.5 Breakdown
-| Method & Resolution | Yawning | Hand Over Mouth | Drinking | Phone Use | Macro Mean |
-|---|---|---|---|---|---|
-| **Baseline @ 640×640** | 0.870 ± 0.070 | 0.895 ± 0.024 | 0.934 ± 0.031 | 0.860 ± 0.025 | **0.889 ± 0.019** |
-| **Baseline @ 320×320** | 0.879 ± 0.013 | 0.876 ± 0.017 | **0.937 ± 0.010** | 0.853 ± 0.033 | 0.886 ± 0.008 |
-| **Baseline @ 160×160** | 0.713 ± 0.048 | 0.880 ± 0.014 | 0.928 ± 0.031 | 0.827 ± 0.021 | 0.837 ± 0.002 |
-| **Baseline @ 80×80** | 0.496 ± 0.071 | 0.840 ± 0.024 | 0.938 ± 0.026 | 0.812 ± 0.012 | 0.772 ± 0.027 |
-| **Cropped @ 640×640** | 0.801 ± 0.026 | 0.907 ± 0.036 | 0.883 ± 0.014 | 0.810 ± 0.031 | 0.850 ± 0.001 |
-| **Cropped @ 320×320** | **0.934 ± 0.012** | **0.909 ± 0.048** | 0.872 ± 0.023 | 0.825 ± 0.030 | 0.885 ± 0.004 |
-| **Cropped @ 160×160** | **0.907 ± 0.018** | 0.856 ± 0.035 | 0.830 ± 0.020 | 0.787 ± 0.013 | **0.845 ± 0.010** |
-| **Cropped @ 80×80** | **0.733 ± 0.043** | **0.872 ± 0.038** | 0.823 ± 0.009 | **0.823 ± 0.017** | **0.813 ± 0.011** |
-| **Collage @ 640×640** | 0.787 ± 0.040 | 0.806 ± 0.042 | 0.871 ± 0.008 | 0.755 ± 0.011 | 0.805 ± 0.016 |
-| **Collage @ 320×320** | 0.808 ± 0.022 | 0.834 ± 0.020 | 0.873 ± 0.016 | 0.759 ± 0.005 | 0.819 ± 0.006 |
-| **Collage @ 160×160** | 0.547 ± 0.031 | 0.721 ± 0.035 | 0.829 ± 0.030 | 0.767 ± 0.006 | 0.716 ± 0.012 |
-| **Collage @ 80×80** | 0.256 ± 0.072 | 0.511 ± 0.051 | 0.575 ± 0.042 | 0.736 ± 0.026 | 0.520 ± 0.047 |
+## Figures
 
-### Table 5: Accuracy vs Throughput Pareto Trade-off
-*Composite Accuracy denotes $\frac{1}{3}(\text{F1} + \text{mAP}_{50} + \text{mAP}_{50\text{--}95})$. $\Delta\text{FPS}$ relative to native 640 Baseline ($83.1\,\text{FPS}$). Batch size 1 on RTX 4060.*
+<p align="center">
+  <img src="images/crop/FIGURE_2.png" alt="Resolution sweep and bounding box projection pipeline" width="750"><br>
+  <em>Figure 2: Resolution sweep pipeline illustrating spatial cropping, downsampling, and bounding box coordinate projection.</em>
+</p>
 
-| Method | Resolution | Composite Accuracy | E2E Latency (ms) | E2E FPS | $\Delta$ FPS (vs Baseline 640) |
-|---|---|---|---|---|---|
-| **Baseline** | 640×640 | 0.767 ± 0.008 | 12.03 ± 0.21 | 83.1 ± 1.5 | --- (Ref) |
-| | 320×320 | **0.769 ± 0.006** | 10.83 ± 0.26 | 92.4 ± 2.3 | +9.3 |
-| | 160×160 | 0.728 ± 0.002 | 8.51 ± 0.31 | 117.7 ± 4.1 | +34.6 |
-| | 80×80 | 0.665 ± 0.023 | 9.11 ± 0.24 | 109.9 ± 2.9 | +26.8 |
-| **Cropped** | 640×640* | 0.756 ± 0.012 | 15.10 ± 0.28 | 66.2 ± 1.3 | -16.9 |
-| | 320×320 | **0.786 ± 0.004** | 9.21 ± 0.39 | 108.8 ± 4.7 | **+25.7** |
-| | 160×160 | 0.754 ± 0.014 | 8.90 ± 0.30 | 112.5 ± 3.8 | +29.4 |
-| | 80×80 | 0.706 ± 0.007 | 8.80 ± 0.19 | 113.7 ± 2.4 | +30.6 |
-| **Collage** | 640×640 | 0.721 ± 0.016 | 13.13 ± 0.59 | 76.3 ± 3.4 | -6.8 |
-| | 320×320 | **0.735 ± 0.001** | 11.60 ± 0.64 | 86.4 ± 4.6 | +3.3 |
-| | 160×160 | 0.643 ± 0.017 | 11.38 ± 0.33 | 87.9 ± 2.5 | +4.8 |
-| | 80×80 | 0.483 ± 0.040 | 10.25 ± 0.22 | 97.6 ± 2.1 | +14.5 |
+<p align="center">
+  <img src="samples/visual_verification/test_comparison.png" alt="Visual detection comparison on held-out test frames" width="750"><br>
+  <em>Figure 3: Qualitative distraction detection comparison across baseline, cropped region of interest, and collage methods on held-out test frames.</em>
+</p>
 
----
+## Reproduce
 
-## Repository Structure
-
-```text
-ROI-DMS/
-├── configs/partitions/        # YAML dataset configs for Ultralytics
-├── docs/                      # Original specifications and crop parameters
-├── images/crop/               # Visual diagrams (FIGURE_1, FIGURE_2)
-├── results/                   # Evaluation summaries and state
-│   ├── progress.json          # Complete 36-run tracking log
-│   ├── summary_table.csv      # Model-level macro metrics & latency
-│   ├── per_class_summary.csv  # Class-level precision, recall, mAP, F1
-│   └── rebenchmarked_fps.csv  # Sustained hardware benchmark verification log
-├── scripts/
-│   ├── partition_pipeline.py  # Deterministic crop, collage & bbox projection
-│   ├── process_all_partitions.py # Batch processor for all resolution subsets
-│   ├── benchmark_gpu.py       # Two-tier latency benchmark (Inference + E2E)
-│   ├── rebenchmark_fps.py     # Batch FPS & latency re-verification orchestrator
-│   └── train_eval_benchmark.py # Training, calibration, testing & reporting orchestrator
-├── results_timestamp.md       # Compiled benchmark markdown tables
-└── README.md
-```
-
----
-
-## Reproducing Results
+Hardware requirement: NVIDIA GPU with CUDA support (evaluated on RTX 4060).
 
 ```bash
+git clone https://github.com/IamOumarIbrahim/ROI-DMS.git
+cd ROI-DMS
 pip install ultralytics torch torchvision pandas numpy pillow
+
+# Process dataset partitions and coordinate transformations
 python scripts/process_all_partitions.py
+
+# Train and evaluate across all resolutions and seeds
 python scripts/train_eval_benchmark.py --resolutions 640x640 320x320 160x160 80x80 --seeds 0 1 2 --phase all --device 0
-python scripts/train_eval_benchmark.py --resolutions 640x640 320x320 160x160 80x80 --phase test_only --device 0
+
+# Benchmark end-to-end latency and frame rates
 python scripts/rebenchmark_fps.py
 ```
 
-Outputs are written to `results/summary_table.csv`, `results/rebenchmarked_fps.csv`, and `results_timestamp.md`.
+<details>
+<summary>Repository layout</summary>
 
----
+```text
+├── configs/                   # Dataset partition YAML configurations
+├── docs/                      # Crop coordinates and specifications
+├── images/                    # Schematics and pipeline diagrams
+├── results/                   # Benchmark CSVs and progress logs
+├── samples/                   # Visual verification and sample crops
+└── scripts/                   # Partitioning, training, and benchmarking tools
+```
 
-## License
-MIT License.
+</details>
+
+## Citation
+
+```bibtex
+@misc{ibrahim2026roidms,
+  author       = {Oumar Ibrahim},
+  title        = {ROI-DMS: Spatial ROI Compression for Driver Monitoring Systems},
+  institution  = {University of Sharjah},
+  year         = {2026},
+  howpublished = {\url{https://github.com/IamOumarIbrahim/ROI-DMS}}
+}
+```
+
+## Affiliation & License
+
+Oumar Ibrahim, University of Sharjah. Released under the [Apache-2.0 License](LICENSE).
